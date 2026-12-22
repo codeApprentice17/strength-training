@@ -1,0 +1,68 @@
+// Training rules. A saved set is { id, date, exercise, weight?, reps, at }, with weight in pounds.
+// Business rules take what they need as arguments and touch no page or database, so they test easily.
+
+// The calendar day where the person is, not in UTC, so an evening workout stays on its own day
+export const dayOf = (moment) =>
+  [moment.getFullYear(), moment.getMonth() + 1, moment.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
+
+export function setProblem({ exercise, weight, reps }) {
+  if (!exercise) return "Enter the exercise.";
+  if (weight !== undefined && !(Number.isFinite(weight) && weight >= 0)) return "Enter the weight as a number, or leave it blank.";
+  if (!(Number.isInteger(reps) && reps > 0)) return "Enter the reps as a whole number.";
+  return "";
+}
+
+const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+const inOrder = (sets) => [...sets].sort((a, b) => a.date.localeCompare(b.date) || a.at.localeCompare(b.at));
+
+// Each name once, the most recently used first
+export function exerciseNames(sets) {
+  const names = new Map();
+  for (const { exercise } of inOrder(sets).reverse()) {
+    if (!names.has(exercise.toLowerCase())) names.set(exercise.toLowerCase(), exercise);
+  }
+  return [...names.values()];
+}
+
+// Every exercise to suggest: those logged, then those only planned in a preset so far
+export function knownNames(sets, presets) {
+  const names = exerciseNames(sets);
+  for (const { exercise } of presets.flatMap((preset) => preset.exercises)) {
+    if (!names.some((name) => same(name, exercise))) names.push(exercise);
+  }
+  return names;
+}
+
+// The spelling already in use, so that "bench press" joins "Bench press"
+export const knownName = (names, typed) => names.find((name) => same(name, typed)) ?? typed;
+
+export const setsOf = (sets, exercise) => sets.filter((set) => same(set.exercise, exercise));
+
+// Newest day first. Within a day, exercises and their sets are in the order they were done.
+export function byDay(sets) {
+  const days = new Map();
+  for (const set of inOrder(sets)) {
+    if (!days.has(set.date)) days.set(set.date, new Map());
+    const exercises = days.get(set.date);
+    const key = set.exercise.toLowerCase();
+    if (!exercises.has(key)) exercises.set(key, { name: set.exercise, sets: [] });
+    exercises.get(key).sets.push(set);
+  }
+  return [...days].reverse().map(([date, exercises]) => ({ date, exercises: [...exercises.values()] }));
+}
+
+// The sets of this exercise on the latest day before today, or null
+export const lastTime = (sets, exercise, today) =>
+  byDay(setsOf(sets, exercise).filter((set) => set.date < today))[0] ?? null;
+
+// The most weight, then the most reps at it
+export const heaviest = (sets) =>
+  [...sets].sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0) || b.reps - a.reps)[0] ?? null;
+
+export const describeSet = ({ weight, reps }) =>
+  weight === undefined ? `${reps} ${reps === 1 ? "rep" : "reps"}` : `${weight} lb × ${reps}`;
+
+export function describeDay(date) {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+}
