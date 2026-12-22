@@ -50,7 +50,13 @@ export function startShell({ app, features, access, backend, root }) {
     const store = {
       watch: (list, callback, failed) => backend.watch(space, list, callback, failed),
       save: (list, id, data) => backend.save(space, list, id, data),
-      remove: (list, id) => backend.remove(space, list, id)
+      remove: (list, id) => backend.remove(space, list, id),
+      // Shared items belong to the person, not to the household whose data is shown
+      shared: {
+        create: (id, code) => backend.createShare(id, { owner: user.uid, code }),
+        get: async (id) => (await backend.getShare(id))?.code ?? null,
+        remove: (id) => backend.removeShare(id)
+      }
     };
     const failed = (error) => {
       console.warn(error);

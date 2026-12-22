@@ -117,6 +117,11 @@ export async function firebaseBackend(config, { offline }) {
       return batch.commit();
     },
 
+    // Something one account puts out for others to fetch by its id
+    createShare: (id, data) => store.setDoc(store.doc(database, "shared", id), data),
+    getShare: async (id) => (await store.getDoc(store.doc(database, "shared", id))).data() ?? null,
+    removeShare: (id) => store.deleteDoc(store.doc(database, "shared", id)),
+
     watch: (space, list, callback, onError) =>
       store.onSnapshot(store.collection(database, "spaces", space, list),
         (snapshot) => callback(snapshot.docs.map((doc) => doc.data())), onError),

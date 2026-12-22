@@ -21,7 +21,6 @@ export function historyEditor({ savedSets, savedSessions, closed }) {
     const last = rows.lastElementChild;
     add(last ? read(last) : {});
   });
-  addButton.dataset.repeat = "";
   const form = element("form", { id: "history-editor", className: "stack", noValidate: true, hidden: true },
     heading,
     element("label", {}, "Workout name (optional)", name),

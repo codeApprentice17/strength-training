@@ -15,6 +15,7 @@ const PATHS = {
   down: "M12 5v14M6 13l6 6 6-6",
   trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
   close: "M6 6l12 12M18 6L6 18",
+  share: "M12 15V3M7 8l5-5 5 5M5 12v8h14v-8",
   // Tabs, named after their screen
   train: "M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12",
   history: "M12 7v5l4 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0",

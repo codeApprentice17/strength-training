@@ -51,6 +51,7 @@ export function createFrame(root, name) {
       const context = {
         user,
         isAdmin,
+        shared: store.shared,
         list: (list) => ({
           watch: (callback) => stops.push(store.watch(list, callback, failed)),
           save: ({ id = crypto.randomUUID(), ...entry }) => store.save(list, id, { ...entry, id }),

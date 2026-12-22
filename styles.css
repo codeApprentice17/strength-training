@@ -65,9 +65,15 @@ button.apart { margin-top: 2rem; }
 /* A file box is wider than a small phone allows unless told it may shrink */
 #history-import { grid-template-columns: minmax(0, 1fr); }
 #history-import input[type="file"] { width: 100%; min-width: 0; }
-/* The button gives under the finger, and buttons dim briefly while a second tap would be ignored */
+/* The button gives under the finger, and set-logging buttons dim while a second tap would be ignored */
 button { transition: transform 0.08s, filter 0.08s, opacity 0.15s; -webkit-tap-highlight-color: transparent; }
 button:not(:disabled):active { transform: scale(0.96); filter: brightness(0.85); }
-.paused main button:not(:disabled, .stepper button, [data-repeat]) { opacity: 0.6; }
+.paused-set-log #set-log, .paused-log-add #log-add { opacity: 0.6; }
 .workout > button { margin: 0.5rem 0 0.75rem; }
 #history-editor .three button { padding: 0.5rem 0.25rem; }
+.stack label.pick { display: flex; align-items: flex-start; gap: 0.75rem; width: 100%; }
+.pick input { width: 1.5rem; height: 1.5rem; min-height: 0; flex: none; margin: 0; }
+.pick .hint { display: block; }
+#shared-offer { padding: 0.75rem; background: #fff; border: 2px solid var(--accent); border-radius: 0.5rem; }
+#shared-offer h3 { margin: 0; }
+#share-link { width: 100%; }
