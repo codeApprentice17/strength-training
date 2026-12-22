@@ -35,6 +35,9 @@ export function decodeWorkouts(code) {
 
 export const isShareId = (id) => /^[0-9a-f]{32}$/.test(id);
 
+// The id in something pasted: a whole link, perhaps with words around it, or the id on its own
+export const linkedId = (pasted) => /(?:#share=|^)([0-9a-f]{32})(?![0-9a-f])/.exec(pasted.trim())?.[1] ?? null;
+
 export const alreadyHave = (mine, shared) =>
   mine.some((one) => one.name === shared.name && sameExercises(one.exercises, shared.exercises));
 
