@@ -1,0 +1,72 @@
+// Logging without a plan: add one set at a time. Each set is saved as it is added.
+import { element, button } from "../../core/dom.js";
+import { byDay, dayOf, describeDay, describeSet, knownName, knownNames, lastTime, setProblem } from "../rules/training.js";
+
+// "saved" is the list of sets. Call "update" whenever the sets or workouts change.
+export function freeform(saved) {
+  let sets = [];
+  let presets = [];
+  const exercise = element("input", { id: "log-exercise", autocomplete: "off", autocapitalize: "sentences" });
+  exercise.setAttribute("list", "log-names");
+  const names = element("datalist", { id: "log-names" });
+  const weight = element("input", { id: "log-weight", type: "number", inputMode: "decimal", min: "0", step: "any" });
+  const reps = element("input", { id: "log-reps", type: "number", inputMode: "numeric", min: "1", step: "1" });
+  const previous = element("p", { id: "log-previous", className: "hint" });
+  const message = element("p", { id: "log-message", role: "status" });
+  const today = element("div", { id: "log-today" });
+  const form = element("form", { id: "log-form", className: "stack", noValidate: true },
+    element("label", {}, "Exercise", exercise),
+    names,
+    previous,
+    element("div", { className: "pair" },
+      element("label", {}, "Weight (lb)", weight),
+      element("label", {}, "Reps", reps)),
+    element("button", { type: "submit", className: "primary" }, "Add set"),
+    message);
+
+  function showPrevious() {
+    const last = lastTime(sets, exercise.value.trim(), dayOf(new Date()));
+    previous.textContent = last
+      ? `Last time, ${describeDay(last.date)}: ${last.exercises[0].sets.map(describeSet).join(", ")}`
+      : "";
+  }
+
+  function update(logged, workouts) {
+    [sets, presets] = [logged, workouts];
+    names.replaceChildren(...knownNames(sets, presets).map((name) => element("option", { value: name })));
+    showPrevious();
+    const day = byDay(sets.filter((set) => set.date === dayOf(new Date())))[0];
+    today.replaceChildren(...(day?.exercises ?? []).flatMap(({ name, sets: done }) => [
+      element("h3", {}, name),
+      element("ol", { className: "rows" }, ...done.map((set, index) => element("li", {},
+        element("span", {}, `Set ${index + 1}: ${describeSet(set)}`),
+        button("Delete", () => {
+          if (confirm(`Delete ${name}, ${describeSet(set)}?`)) saved.remove(set.id);
+        }, `Delete ${name} set ${index + 1}`))))
+    ]));
+    if (!day) today.replaceChildren(element("p", {}, "No sets yet today."));
+  }
+
+  exercise.addEventListener("input", showPrevious);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const now = new Date();
+    // A number box holding something that is not a number reads as empty, which must not pass as blank
+    const blank = weight.value === "" && !weight.validity.badInput;
+    const set = {
+      date: dayOf(now),
+      exercise: knownName(knownNames(sets, presets), exercise.value.trim()),
+      ...(!blank && { weight: weight.value === "" ? NaN : Number(weight.value) }),
+      reps: Number(reps.value),
+      at: now.toISOString()
+    };
+    message.textContent = setProblem(set);
+    if (message.textContent) return;
+    // The fields stay filled, so that repeating a set takes one tap
+    message.textContent = `Added ${set.exercise}, ${describeSet(set)}.`;
+    // Not awaited: offline, it finishes only once the server has it, but the list updates at once
+    saved.save(set).catch(() => (message.textContent = "Could not save. Check your connection."));
+  });
+
+  return { nodes: [form, element("h3", {}, "Today"), today], update };
+}
