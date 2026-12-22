@@ -102,10 +102,11 @@ export function sharing(context) {
   return { create, clear, ready, made };
 }
 
-// Receiving: the offer to add shared workouts. Call "update" when saved workouts or sets change.
-export function sharedOffer(savedPresets, context) {
-  const node = element("section", { id: "shared-offer", className: "stack", hidden: true });
-  const id = localStorage.getItem(KEY);
+// Receiving: the offer to add shared workouts, for the link put aside by keepShared or one given to
+// "open". Call "update" when saved workouts or sets change.
+export function sharedOffer(savedPresets, context, { from = localStorage.getItem(KEY), name = "shared-offer" } = {}) {
+  const node = element("section", { id: name, className: "stack", hidden: true });
+  let id = from;
   // undefined while fetching, null if there is nothing usable
   let shared;
   let problem = "";
@@ -115,12 +116,13 @@ export function sharedOffer(savedPresets, context) {
   const left = new Set();
 
   function done() {
-    localStorage.removeItem(KEY);
+    if (localStorage.getItem(KEY) === id) localStorage.removeItem(KEY);
+    id = null;
     node.hidden = true;
   }
 
   function draw() {
-    if (id === null || localStorage.getItem(KEY) === null) return;
+    if (id === null) return;
     node.hidden = false;
     if (!shared) {
       const waiting = shared === undefined && !problem;
@@ -159,20 +161,32 @@ export function sharedOffer(savedPresets, context) {
   }
 
   async function load() {
+    const asked = id;
+    let found;
+    let failure = "";
     try {
-      const code = isShareId(id) ? await context.shared.get(id) : null;
-      shared = code === null ? null : decodeWorkouts(code);
+      const code = isShareId(asked) ? await context.shared.get(asked) : null;
+      found = code === null ? null : decodeWorkouts(code);
     } catch (error) {
       console.warn(error);
-      // The link is kept, so that reloading tries again
-      problem = "Could not open the shared link. Check your connection and reload.";
+      // A link put aside is kept, so that reloading tries again
+      failure = "Could not open the shared link. Check your connection and try again.";
     }
+    // Another link may have been given while this one was fetched
+    if (asked !== id) return;
+    [shared, problem] = [found, failure];
     draw();
   }
   if (id !== null) load();
 
   return {
     node,
+    open(next) {
+      [id, shared, problem] = [next, undefined, ""];
+      left.clear();
+      draw();
+      return load();
+    },
     update(presets, sets) {
       [mine, logged] = [presets, sets];
       draw();
