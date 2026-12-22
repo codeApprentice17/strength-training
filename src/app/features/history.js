@@ -7,6 +7,18 @@ import { importHistory } from "./import-history.js";
 
 const some = (count, word) => `${count} ${count === 1 ? word : `${word}s`}`;
 
+// One workout, opened to see its exercises
+export function workoutCard({ name, date, count, exercises }, { open = false, oneExercise = false } = {}) {
+  return element("details", { className: "workout", open },
+    element("summary", {},
+      element("strong", {}, name),
+      element("span", { className: "hint" },
+        `${describeDay(date)} · ${oneExercise ? "" : `${some(exercises.length, "exercise")}, `}${some(count, "set")}`)),
+    element("ul", { className: "rows" }, ...exercises.map((done) => element("li", {},
+      element("strong", {}, done.name),
+      element("div", {}, ...countSets(done.sets).map((line) => element("div", {}, line)))))));
+}
+
 export const history = {
   id: "history",
   title: "History",
@@ -45,15 +57,8 @@ export const history = {
       const top = chosen ? heaviest(shown) : null;
       best.textContent = top ? `Best set: ${describeSet(top)}, ${describeDay(top.date)}` : "";
       days.replaceChildren(...byWorkout(shown, sessions).map(({ key, name, date, count, exercises }) => {
-        const card = element("details", { className: "workout", open: Boolean(chosen) || opened.has(key) },
-          element("summary", {},
-            element("strong", {}, name),
-            element("span", { className: "hint" },
-              `${describeDay(date)} · ${chosen ? "" : `${some(exercises.length, "exercise")}, `}${some(count, "set")}`)),
-          element("ul", { className: "rows" }, ...exercises.map((done) => element("li", {},
-            element("strong", {}, done.name),
-            element("div", {}, ...countSets(done.sets).map((line) => element("div", {}, line)))))),
-          iconButton("edit", "Edit workout", () => edit(key), { label: `Edit ${name}, ${describeDay(date)}` }));
+        const card = workoutCard({ name, date, count, exercises }, { open: Boolean(chosen) || opened.has(key), oneExercise: Boolean(chosen) });
+        card.append(iconButton("edit", "Edit workout", () => edit(key), { label: `Edit ${name}, ${describeDay(date)}` }));
         // With one exercise chosen they are all open, which says nothing about what to reopen later
         card.addEventListener("toggle", () => {
           if (!choice.value) opened[card.open ? "add" : "delete"](key);

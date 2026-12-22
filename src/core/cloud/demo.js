@@ -28,7 +28,7 @@ export function demoBackend(storage = localStorage) {
     refresh: async () => user,
     updateName: async (name) => void (user.displayName = name),
     changePassword: unavailable,
-    getHousehold: async () => ({ joined: null, invitations: [], members: [] }),
+    getHousehold: async () => ({ joined: null, invitations: [], members: [], people: [] }),
     setMembers: unavailable,
     join: unavailable,
     leave: unavailable,
@@ -43,6 +43,7 @@ export function demoBackend(storage = localStorage) {
     createShare: async (id, data) => storage.setItem(`demo-shared/${id}`, JSON.stringify(data)),
     getShare: async (id) => JSON.parse(storage.getItem(`demo-shared/${id}`) ?? "null"),
     removeShare: async (id) => storage.setItem(`demo-shared/${id}`, "null"),
+    read: async (space, list) => Object.values(read(key(space, list))),
     watch(space, list, callback) {
       const at = key(space, list);
       if (!watchers.has(at)) watchers.set(at, new Set());

@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { FEATURES } from "../src/app/features/index.js";
 import { access } from "../src/core/cloud/open.js";
 import { startApp } from "./cloud-helpers.js";
+import { tick } from "./helpers.js";
 
 const start = (changes) => startApp({ access, features: FEATURES, changes });
 
@@ -24,17 +25,44 @@ test("an unverified address sees nothing until verified", async () => {
   assert.deepEqual(app.tabs(), []);
 });
 
-test("a household member sees the household's data", async () => {
+const owner = { id: "owner-9", owner: "owner@example.test" };
+const household = async () => ({ joined: owner, invitations: [owner], members: [], people: [{ id: "owner-9", email: owner.owner }] });
+
+test("someone in a household still works with their own data", async () => {
   const watched = new Set();
-  const joined = { id: "owner-9", owner: "owner@example.test" };
   await start({
-    getHousehold: async () => ({ joined, invitations: [joined], members: [] }),
+    getHousehold: household,
     watch: (space) => {
       watched.add(space);
       return () => {};
     }
   });
-  assert.deepEqual([...watched], ["owner-9"]);
+  assert.deepEqual([...watched], ["demo"]);
+});
+
+test("a member's workouts and history can be seen, and a workout copied, without changing theirs", async () => {
+  const theirs = {
+    presets: [{ id: "p", name: "Legs", exercises: [{ exercise: "Squat", sets: 3, reps: 8 }] }, { id: "bad", name: "Broken" }],
+    sets: [{ id: "s", exercise: "Squat", reps: 8, weight: 100, date: "2026-03-02", at: "2026-03-02T10:00:00.000Z" }, { id: "junk" }],
+    sessions: []
+  };
+  const written = [];
+  const app = await start({ getHousehold: household, read: async (space, list) => (space === "owner-9" ? theirs[list] : []) });
+  const save = app.backend.save;
+  app.backend.save = (space, ...rest) => (written.push(space), save(space, ...rest));
+  const press = async (label) => {
+    [...app.root.querySelectorAll("#household button")].find((button) => (button.ariaLabel ?? button.textContent) === label).click();
+    await tick();
+  };
+  await press("View owner@example.test");
+  assert.match(app.$("#member").textContent, /Legs.*Squat 3 × 8.*History.*1 set/);
+  assert.doesNotMatch(app.$("#member").textContent, /Broken/);
+  await press("Add to my workouts");
+  assert.deepEqual(written, ["demo"]);
+  assert.match(app.$("#preset-list").textContent, /Legs/);
+  assert.match(app.$("#member").textContent, /you already have this/);
+  await press("Back to household");
+  assert.equal(app.$("#member"), null);
 });
 
 test("demo mode says sharing is off instead of offering an invite that fails", async () => {

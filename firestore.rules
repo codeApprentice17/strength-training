@@ -1,5 +1,5 @@
 rules_version = '2';
-// Access: open. Anyone can create an account. Data is private, and can be shared with a household.
+// Access: open. Anyone can create an account. Data is private; a household can look at, not change, each other's.
 service cloud.firestore {
   match /databases/{database}/documents {
     // Everything not listed here is denied, and nothing is open to an unverified email address
@@ -7,10 +7,25 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.email_verified == true;
     }
 
-    // A person's lists, and those of a household they were invited to. New lists need no change here.
+    // In the household of "home": the one who invites, or someone on the list who has joined
+    function inHousehold(home, uid) {
+      return uid == home
+        || get(/databases/$(database)/documents/households/$(home)/people/$(uid)).data.email
+          in get(/databases/$(database)/documents/households/$(home)).data.members;
+    }
+
+    function together(home, space) {
+      return inHousehold(home, request.auth.uid) && inHousehold(home, space);
+    }
+
+    // Only you change your lists. The rest of your household may read the ones named here; a new list
+    // stays private until it is added.
     match /spaces/{space}/{list}/{entry} {
-      allow read, write: if verified() && (request.auth.uid == space
-        || request.auth.token.email in get(/databases/$(database)/documents/households/$(space)).data.members);
+      allow read, write: if verified() && request.auth.uid == space;
+      // The household is the reader's own, the other person's, or one that both have joined
+      allow read: if verified() && list in ['presets', 'sets', 'sessions']
+        && (together(request.auth.uid, space) || together(space, space)
+          || together(get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.household, space));
     }
 
     // Workouts put out as a link. Anyone verified who has the link's id can fetch that one, but nobody
@@ -43,6 +58,18 @@ service cloud.firestore {
       allow update: if verified() && request.auth.token.email in resource.data.members
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
         && request.resource.data.members == resource.data.members.removeAll([request.auth.token.email]);
+    }
+
+    // Who has joined, which only they can say for themselves
+    match /households/{ownerId}/people/{uid} {
+      allow read: if verified() && (request.auth.uid == uid || request.auth.uid == ownerId
+        || (exists(/databases/$(database)/documents/households/$(ownerId)/people/$(request.auth.uid))
+          && request.auth.token.email in get(/databases/$(database)/documents/households/$(ownerId)).data.members));
+      allow create, update: if verified() && request.auth.uid == uid
+        && request.auth.token.email in get(/databases/$(database)/documents/households/$(ownerId)).data.members
+        && request.resource.data.keys().hasOnly(['email'])
+        && request.resource.data.email == request.auth.token.email;
+      allow delete: if verified() && (request.auth.uid == uid || request.auth.uid == ownerId);
     }
   }
 }
