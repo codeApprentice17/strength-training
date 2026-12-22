@@ -1,4 +1,6 @@
 // The app's screens, in tab order. Add yours here.
-import { tasks } from "./tasks.js";
+import { train } from "./train.js";
+import { history } from "./history.js";
+import { workouts } from "./workouts.js";
 
-export const FEATURES = [tasks];
+export const FEATURES = [train, history, workouts];

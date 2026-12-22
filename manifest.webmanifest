@@ -1,6 +1,6 @@
 {
   "name": "Strength Training",
-  "short_name": "Strength Training",
+  "short_name": "Strength",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
