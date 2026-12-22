@@ -1,5 +1,4 @@
 // An app with accounts: the sign-in gate, and whose data is shown. "access" is open.js or invite.js.
-import { backupPanel } from "../backup.js";
 import { element } from "../dom.js";
 import { createFrame } from "../frame.js";
 import { accountPanel } from "./account.js";
@@ -51,7 +50,13 @@ export function startShell({ app, features, access, backend, root }) {
     const store = {
       watch: (list, callback, failed) => backend.watch(space, list, callback, failed),
       save: (list, id, data) => backend.save(space, list, id, data),
-      remove: (list, id) => backend.remove(space, list, id)
+      remove: (list, id) => backend.remove(space, list, id),
+      // Shared items belong to the person, not to the household whose data is shown
+      shared: {
+        create: (id, code) => backend.createShare(id, { owner: user.uid, code }),
+        get: async (id) => (await backend.getShare(id))?.code ?? null,
+        remove: (id) => backend.removeShare(id)
+      }
     };
     const failed = (error) => {
       console.warn(error);
@@ -61,7 +66,7 @@ export function startShell({ app, features, access, backend, root }) {
     };
     const first = frame.mount(features, { user: person, isAdmin: entry.admin, store, failed });
     const account = frame.pane("account", "Account");
-    account.append(accountPanel(backend, person, signOut, backupPanel({ save: store.save })));
+    account.append(accountPanel(backend, person, signOut));
     entry.extend?.({ account, frame, person, reload: () => enter(user, "account") });
     frame.show(startAt ?? first ?? "account");
   }

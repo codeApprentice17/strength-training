@@ -1,5 +1,6 @@
 // The frame around the features: header, screens and tabs. Used by local and cloud apps alike.
 import { element } from "./dom.js";
+import { hasIcon, withIcon } from "./icons.js";
 
 export const PHONE = "(max-width: 700px), (pointer: coarse) and (max-height: 500px)";
 
@@ -22,6 +23,7 @@ export function createFrame(root, name) {
   function pane(id, title) {
     const section = element("section", { id: `screen-${id}`, hidden: true });
     const tab = element("button", { type: "button", textContent: title, onclick: () => show(id) });
+    if (hasIcon(id)) withIcon(tab, id);
     main.append(section);
     nav.append(tab);
     panes.set(id, { section, tab });
@@ -49,6 +51,7 @@ export function createFrame(root, name) {
       const context = {
         user,
         isAdmin,
+        shared: store.shared,
         list: (list) => ({
           watch: (callback) => stops.push(store.watch(list, callback, failed)),
           save: ({ id = crypto.randomUUID(), ...entry }) => store.save(list, id, { ...entry, id }),

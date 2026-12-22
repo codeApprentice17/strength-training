@@ -1,6 +1,6 @@
 // Buttons with a small drawing beside the words, so that they can be told apart at a glance.
 // The words stay, so nothing depends on knowing a symbol or seeing a color.
-import { button } from "../../core/dom.js";
+import { button } from "./dom.js";
 
 const PATHS = {
   check: "M4 12l5 5L20 6",
@@ -14,8 +14,16 @@ const PATHS = {
   up: "M12 19V5M6 11l6-6 6 6",
   down: "M12 5v14M6 13l6 6 6-6",
   trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
-  close: "M6 6l12 12M18 6L6 18"
+  close: "M6 6l12 12M18 6L6 18",
+  share: "M12 15V3M7 8l5-5 5 5M5 12v8h14v-8",
+  // Tabs, named after their screen
+  train: "M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12",
+  history: "M12 7v5l4 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0",
+  workouts: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
+  account: "M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 8 0 0 1 16 0"
 };
+
+export const hasIcon = (name) => name in PATHS;
 
 function icon(name) {
   const make = (tag, attributes) => {

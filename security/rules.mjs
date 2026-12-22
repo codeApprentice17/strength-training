@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { after, describe, test } from "node:test";
 import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
-import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
+import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc } from "firebase/firestore";
 
 const environments = [];
 after(() => Promise.all(environments.map((environment) => environment.cleanup())));
@@ -38,6 +38,21 @@ describe("open", async () => {
     await assertFails(getDoc(doc(as("cat"), "spaces/ann/tasks/1")));
     await assertFails(getDoc(doc(as("ann", false), "spaces/ann/tasks/1")));
     await assertFails(getDoc(doc(as(null), "spaces/ann/tasks/1")));
+  });
+
+  test("a shared link can be fetched by id, but only its sender makes or removes it", async () => {
+    const link = (uid, verified) => doc(as(uid, verified), "shared/abc");
+    await assertFails(setDoc(link("cat"), { owner: "ann", code: "x" }));
+    await assertFails(setDoc(link("ann"), { owner: "ann", code: "x", extra: 1 }));
+    await assertFails(setDoc(link("ann"), { owner: "ann", code: "x".repeat(200001) }));
+    await assertSucceeds(setDoc(link("ann"), { owner: "ann", code: "x" }));
+    await assertSucceeds(getDoc(link("cat")));
+    await assertFails(getDoc(link("cat", false)));
+    await assertFails(getDoc(link(null)));
+    await assertFails(getDocs(collection(as("ann"), "shared")));
+    await assertFails(setDoc(link("ann"), { owner: "ann", code: "y" }));
+    await assertFails(deleteDoc(link("cat")));
+    await assertSucceeds(deleteDoc(link("ann")));
   });
 
   test("only the owner invites, and a member can only leave", async () => {

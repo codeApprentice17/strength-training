@@ -62,6 +62,35 @@ export const heaviest = (sets) =>
 export const describeSet = ({ weight, reps }) =>
   weight === undefined ? `${reps} ${reps === 1 ? "rep" : "reps"}` : `${weight} lb × ${reps}`;
 
+// Each workout done, newest first. A set belongs to the workout it was logged in; sets logged
+// outside one are "Freeform". Imported history names its workout on each set.
+export function byWorkout(sets, sessions) {
+  const groups = new Map();
+  for (const set of inOrder(sets)) {
+    const key = set.session ?? `${set.date}|${(set.workout ?? "").toLowerCase()}`;
+    if (!groups.has(key)) {
+      const session = sessions.find(({ id }) => id === set.session);
+      // A workout still under way has no saved session yet
+      const name = session?.name ?? set.workout ?? (set.session ? "Unfinished workout" : "Freeform");
+      groups.set(key, { key, name, date: set.date, sets: [] });
+    }
+    groups.get(key).sets.push(set);
+  }
+  return [...groups.values()].reverse()
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .map(({ sets: done, ...group }) => ({ ...group, sets: done, count: done.length, exercises: byDay(done)[0].exercises }));
+}
+
+// Sets of the same weight and reps are counted together, in the order each was first done
+export function countSets(sets) {
+  const counts = new Map();
+  for (const set of sets) {
+    const lifted = describeSet(set);
+    counts.set(lifted, (counts.get(lifted) ?? 0) + 1);
+  }
+  return [...counts].map(([lifted, count]) => `${count} ${count === 1 ? "set" : "sets"} · ${lifted}`);
+}
+
 export function describeDay(date) {
   const [year, month, day] = date.split("-").map(Number);
   return new Date(year, month - 1, day).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });

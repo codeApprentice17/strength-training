@@ -3,7 +3,9 @@ import { element } from "../../core/dom.js";
 import { describePlan, presetProblem } from "../rules/workouts.js";
 import { knownName, knownNames } from "../rules/training.js";
 import { exerciseRows } from "./exercise-rows.js";
-import { iconButton, withIcon } from "./icons.js";
+import { sharing } from "./share.js";
+import { toast } from "./toast.js";
+import { iconButton, withIcon } from "../../core/icons.js";
 
 export const workouts = {
   id: "workouts",
@@ -14,6 +16,24 @@ export const workouts = {
     let kept = [];
     // The id of the workout being edited, or undefined for a new one
     let editing;
+    // While choosing several to share, the ids ticked; otherwise null
+    let picked = null;
+    const shares = sharing(context);
+    const share = iconButton("share", "Share", () => choosing(new Set()));
+    share.id = "share-start";
+    const everything = element("input", { id: "share-all", type: "checkbox" });
+    everything.addEventListener("change", () => {
+      picked = new Set(everything.checked ? kept.map((preset) => preset.id) : []);
+      drawList();
+    });
+    const send = iconButton("share", "Share link", () => {
+      const chosen = [...kept].sort((a, b) => a.name.localeCompare(b.name)).filter((preset) => picked.has(preset.id));
+      if (!chosen.length) return toast("Tick a workout to share");
+      choosing(null);
+      shares.create(chosen);
+    }, { kind: "primary big" });
+    send.id = "share-selected";
+    const picking = element("div", { className: "stack", hidden: true }, send, element("label", { className: "pick" }, everything, "Select all"), iconButton("close", "Cancel", () => choosing(null)));
     const list = element("ul", { id: "preset-list", className: "rows" });
     const heading = element("h3", {});
     const name = element("input", { id: "preset-name", autocomplete: "off", autocapitalize: "words" });
@@ -38,13 +58,50 @@ export const workouts = {
       message.textContent = "";
       rows.show(preset?.exercises ?? [{}]);
       form.hidden = false;
-      list.hidden = create.hidden = true;
+      choosing(null);
+      list.hidden = create.hidden = share.hidden = true;
       name.focus();
     }
 
     function close() {
       form.hidden = true;
       list.hidden = create.hidden = false;
+      share.hidden = !kept.length;
+    }
+
+    function choosing(next) {
+      picked = next;
+      picking.hidden = !picked;
+      create.hidden = Boolean(picked);
+      share.hidden = Boolean(picked) || !kept.length;
+      everything.checked = false;
+      shares.clear();
+      drawList();
+    }
+
+    function drawList() {
+      list.replaceChildren(...[...kept].sort((a, b) => a.name.localeCompare(b.name)).map((preset) => {
+        const summary = element("div", {},
+          element("strong", {}, preset.name),
+          element("div", { className: "hint" }, preset.exercises.map((planned) => `${planned.exercise} ${describePlan(planned)}`).join(", ")));
+        if (picked) {
+          const tick = element("input", { type: "checkbox", checked: picked.has(preset.id) });
+          tick.addEventListener("change", () => {
+            picked[tick.checked ? "add" : "delete"](preset.id);
+            everything.checked = kept.every((one) => picked.has(one.id));
+          });
+          return element("li", {}, element("label", { className: "pick" }, tick, summary));
+        }
+        return element("li", {}, summary,
+          element("div", { className: "actions" },
+            iconButton("edit", "Edit", () => open(preset), { label: `Edit ${preset.name}` }),
+            iconButton("trash", "Delete", () => {
+              if (!confirm(`Delete the ${preset.name} workout? Your logged sets are kept.`)) return;
+              saved.remove(preset.id);
+              toast(`${preset.name} deleted`);
+            }, { kind: "danger", label: `Delete ${preset.name}` })));
+      }));
+      if (!kept.length) list.replaceChildren(element("li", {}, "No workouts yet."));
     }
 
     form.addEventListener("submit", (event) => {
@@ -58,6 +115,7 @@ export const workouts = {
       message.textContent = presetProblem(preset);
       if (message.textContent) return;
       close();
+      toast(`${preset.name} saved`);
       // Not awaited: offline, it finishes only once the server has it, but the list updates at once
       saved.save(preset).catch(() => {
         open(preset);
@@ -65,21 +123,13 @@ export const workouts = {
       });
     });
 
-    container.append(element("h2", {}, "Workouts"), create, form, list);
+    container.append(element("h2", {}, "Workouts"), element("div", { className: "actions" }, create, share), picking, shares.ready, form, list, shares.made);
     const suggest = () => names.replaceChildren(...knownNames(logged, kept).map((exercise) => element("option", { value: exercise })));
-    saved.watch((all) => {
-      kept = all;
+    saved.watch((presets) => {
+      kept = presets;
       suggest();
-      list.replaceChildren(...[...all].sort((a, b) => a.name.localeCompare(b.name)).map((preset) => element("li", {},
-        element("div", {},
-          element("strong", {}, preset.name),
-          element("div", { className: "hint" }, preset.exercises.map((planned) => `${planned.exercise} ${describePlan(planned)}`).join(", "))),
-        element("div", { className: "actions" },
-          iconButton("edit", "Edit", () => open(preset), { label: `Edit ${preset.name}` }),
-          iconButton("trash", "Delete", () => {
-            if (confirm(`Delete the ${preset.name} workout? Your logged sets are kept.`)) saved.remove(preset.id);
-          }, { kind: "danger", label: `Delete ${preset.name}` })))));
-      if (!all.length) list.replaceChildren(element("li", {}, "No workouts yet."));
+      share.hidden = Boolean(picked) || !form.hidden || !presets.length;
+      drawList();
     });
     context.list("sets").watch((all) => {
       logged = all;

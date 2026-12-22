@@ -1,6 +1,7 @@
 // Logging without a plan: add one set at a time. Each set is saved as it is added.
 import { element, button } from "../../core/dom.js";
 import { byDay, dayOf, describeDay, describeSet, knownName, knownNames, lastTime, setProblem } from "../rules/training.js";
+import { toast } from "./toast.js";
 
 // "saved" is the list of sets. Call "update" whenever the sets or workouts change.
 export function freeform(saved) {
@@ -14,6 +15,8 @@ export function freeform(saved) {
   const previous = element("p", { id: "log-previous", className: "hint" });
   const message = element("p", { id: "log-message", role: "status" });
   const today = element("div", { id: "log-today" });
+  const submit = element("button", { type: "submit", id: "log-add", className: "primary" }, "Add set");
+  submit.dataset.once = "";
   const form = element("form", { id: "log-form", className: "stack", noValidate: true },
     element("label", {}, "Exercise", exercise),
     names,
@@ -21,7 +24,7 @@ export function freeform(saved) {
     element("div", { className: "pair" },
       element("label", {}, "Weight (lb)", weight),
       element("label", {}, "Reps", reps)),
-    element("button", { type: "submit", className: "primary" }, "Add set"),
+    submit,
     message);
 
   function showPrevious() {
@@ -41,7 +44,9 @@ export function freeform(saved) {
       element("ol", { className: "rows" }, ...done.map((set, index) => element("li", {},
         element("span", {}, `Set ${index + 1}: ${describeSet(set)}`),
         button("Delete", () => {
-          if (confirm(`Delete ${name}, ${describeSet(set)}?`)) saved.remove(set.id);
+          if (!confirm(`Delete ${name}, ${describeSet(set)}?`)) return;
+          saved.remove(set.id);
+          toast("Set deleted");
         }, `Delete ${name} set ${index + 1}`))))
     ]));
     if (!day) today.replaceChildren(element("p", {}, "No sets yet today."));
@@ -63,7 +68,7 @@ export function freeform(saved) {
     message.textContent = setProblem(set);
     if (message.textContent) return;
     // The fields stay filled, so that repeating a set takes one tap
-    message.textContent = `Added ${set.exercise}, ${describeSet(set)}.`;
+    toast(`Added ${set.exercise}, ${describeSet(set)}`);
     // Not awaited: offline, it finishes only once the server has it, but the list updates at once
     saved.save(set).catch(() => (message.textContent = "Could not save. Check your connection."));
   });

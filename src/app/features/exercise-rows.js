@@ -1,6 +1,6 @@
 // The editable list of a workout's exercises, used to define a workout and to adjust today's.
 import { element } from "../../core/dom.js";
-import { iconButton } from "./icons.js";
+import { iconButton } from "../../core/icons.js";
 
 export function exerciseRows({ suggestions, changed = () => {} }) {
   const rows = element("div", { className: "exercise-rows" });
