@@ -51,3 +51,23 @@ button.tile { flex-direction: column; gap: 0.15rem; min-height: 3.5rem; padding:
 button.apart { margin-top: 2rem; }
 .tab-bar button { border: 0; border-radius: 0; background: none; }
 #plan-prompt button { width: 100%; }
+.tab-bar button { flex-direction: column; justify-content: center; gap: 0.15rem; font-size: 0.8rem; }
+.tab-bar .icon { width: 1.5rem; height: 1.5rem; }
+/* Just above the tabs, and never in the way of a tap */
+#toast { position: fixed; left: 1rem; right: 1rem; bottom: calc(4.5rem + env(safe-area-inset-bottom)); max-width: 24rem; margin: 0 auto; padding: 0.6rem 1rem; border-radius: 0.5rem; background: #222; color: #fff; text-align: center; overflow-wrap: anywhere; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0.2s; }
+#toast.shown { opacity: 1; visibility: visible; }
+.workout { margin-bottom: 0.5rem; background: #fff; border: 1px solid var(--border); border-radius: 0.5rem; padding: 0 0.75rem; }
+.workout summary { min-height: 3.5rem; padding: 0.5rem 0; cursor: pointer; }
+.workout summary .hint { display: block; margin-left: 1.1rem; }
+.workout .rows { margin: 0; }
+#history-import { margin-top: 2rem; }
+#import-errors { color: #a11d1d; padding-left: 1.25rem; }
+/* A file box is wider than a small phone allows unless told it may shrink */
+#history-import { grid-template-columns: minmax(0, 1fr); }
+#history-import input[type="file"] { width: 100%; min-width: 0; }
+/* The button gives under the finger, and buttons dim briefly while a second tap would be ignored */
+button { transition: transform 0.08s, filter 0.08s, opacity 0.15s; -webkit-tap-highlight-color: transparent; }
+button:not(:disabled):active { transform: scale(0.96); filter: brightness(0.85); }
+.paused main button:not(:disabled, .stepper button, [data-repeat]) { opacity: 0.6; }
+.workout > button { margin: 0.5rem 0 0.75rem; }
+#history-editor .three button { padding: 0.5rem 0.25rem; }

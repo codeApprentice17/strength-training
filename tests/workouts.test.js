@@ -88,6 +88,7 @@ test("a workout runs one exercise at a time, then is summarized and saved", asyn
   assert.match(app.$("#train-summary").textContent, /4 sets · 3,780 lb lifted/);
   assert.match(app.$("#train-summary").textContent, /140 lb × 10, 140 lb × 7/);
   await app.press("#train-summary", "Finish and save workout");
+  assert.equal(app.$("#toast").textContent, "Lower Body saved to History");
   assert.equal(app.$("#train-choose").hidden, false);
   assert.match(app.$("#history-days").textContent, /Lower Body/);
 });

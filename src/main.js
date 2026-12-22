@@ -2,10 +2,13 @@ import { APP } from "./app/config.js";
 import { FEATURES } from "./app/features/index.js";
 import { start } from "./core/cloud/start.js";
 import { access } from "./core/cloud/open.js";
+import { guardTaps } from "./core/taps.js";
 
 const root = document.getElementById("root");
 document.title = APP.name;
 document.documentElement.style.setProperty("--accent", APP.color);
+
+guardTaps(document);
 
 // Offline support
 if ("serviceWorker" in navigator) {
