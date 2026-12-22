@@ -10,6 +10,8 @@ export function createFrame(root, name) {
   root.replaceChildren(element("header", {}, element("h1", {}, name)), main, nav);
 
   let stops = [];
+  // How a feature shows someone else in the household, if one of them offers to
+  let viewer = null;
   const panes = new Map();
 
   function show(id) {
@@ -35,9 +37,11 @@ export function createFrame(root, name) {
     pane,
     show,
     onStop: (stop) => stops.push(stop),
+    viewer: () => viewer,
     clear() {
       stops.forEach((stop) => stop());
       stops = [];
+      viewer = null;
       panes.clear();
       main.replaceChildren();
       nav.replaceChildren();
@@ -52,6 +56,7 @@ export function createFrame(root, name) {
         user,
         isAdmin,
         shared: store.shared,
+        viewMember: (show) => (viewer = show),
         list: (list) => ({
           watch: (callback) => stops.push(store.watch(list, callback, failed)),
           save: ({ id = crypto.randomUUID(), ...entry }) => store.save(list, id, { ...entry, id }),

@@ -15,6 +15,9 @@ export async function firebaseBackend(config, { offline }) {
 
   const entry = (space, list, id) => store.doc(database, "spaces", space, list, id);
   const household = (ownerId) => store.doc(database, "households", ownerId);
+  // Those who have joined it
+  const people = (ownerId) => store.collection(database, "households", ownerId, "people");
+  const person = (ownerId, uid) => store.doc(database, "households", ownerId, "people", uid);
   // Which household, if any, this account has chosen to join
   const choice = (uid) => store.doc(database, "profiles", uid);
   const staff = (uid) => store.doc(database, "staff", uid);
@@ -69,15 +72,41 @@ export async function firebaseBackend(config, { offline }) {
         store.getDocs(store.query(store.collection(database, "households"), store.where("members", "array-contains", user.email)))
       ]);
       const invitations = listed.docs.filter((doc) => doc.id !== user.uid).map((doc) => ({ id: doc.id, owner: doc.data().owner }));
-      return {
-        joined: invitations.find((invitation) => invitation.id === chosen.data()?.household) ?? null,
-        invitations,
-        members: own.data()?.members ?? []
-      };
+      const members = own.data()?.members ?? [];
+      let joined = invitations.find((invitation) => invitation.id === chosen.data()?.household) ?? null;
+      const home = joined?.id ?? (members.length ? user.uid : null);
+      let others = [];
+      // Looking at each other is extra: if it cannot be looked up, the app still opens on your own data
+      try {
+        // Choosing it is not enough: until recorded as joined, nobody can see anybody
+        if (joined && !(await store.getDoc(person(joined.id, user.uid))).exists()) joined = null;
+        if (home && (joined || members.length)) {
+          const listedMembers = joined ? listed.docs.find((doc) => doc.id === home).data().members : members;
+          others = (await store.getDocs(people(home))).docs
+            .map((doc) => ({ id: doc.id, email: doc.data().email }))
+            .filter((other) => other.id !== user.uid && listedMembers.includes(other.email));
+          if (joined) others.unshift({ id: joined.id, email: joined.owner });
+        }
+      } catch (error) {
+        console.warn(error);
+        joined = null;
+      }
+      return { joined, invitations, members, people: others };
     },
-    setMembers: (user, members) => store.setDoc(household(user.id), { owner: user.email, members }),
-    join: (user, ownerId) => store.setDoc(choice(user.id), { household: ownerId }),
+    async setMembers(user, members) {
+      await store.setDoc(household(user.id), { owner: user.email, members });
+      // Someone taken off is no longer joined, and has to join again if invited again
+      const gone = (await store.getDocs(people(user.id))).docs.filter((doc) => !members.includes(doc.data().email));
+      await Promise.all(gone.map((doc) => store.deleteDoc(doc.ref)));
+    },
+    join(user, ownerId) {
+      const batch = store.writeBatch(database);
+      batch.set(choice(user.id), { household: ownerId });
+      batch.set(person(ownerId, user.id), { email: user.email });
+      return batch.commit();
+    },
     async leave(user, ownerId) {
+      await store.deleteDoc(person(ownerId, user.id));
       await store.updateDoc(household(ownerId), { members: store.arrayRemove(user.email) });
       await store.deleteDoc(choice(user.id));
     },
@@ -133,6 +162,8 @@ export async function firebaseBackend(config, { offline }) {
     watch: (space, list, callback, onError) =>
       store.onSnapshot(store.collection(database, "spaces", space, list),
         (snapshot) => callback(snapshot.docs.map((doc) => doc.data())), onError),
+    // One list, fetched once: for looking at someone else's
+    read: async (space, list) => (await store.getDocs(store.collection(database, "spaces", space, list))).docs.map((doc) => doc.data()),
     save: (space, list, id, data) => store.setDoc(entry(space, list, id), data),
     remove: (space, list, id) => store.deleteDoc(entry(space, list, id))
   };

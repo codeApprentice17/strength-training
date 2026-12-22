@@ -4,6 +4,7 @@ import { linkedId } from "../rules/share.js";
 import { describePlan, presetProblem } from "../rules/workouts.js";
 import { knownName, knownNames } from "../rules/training.js";
 import { exerciseRows } from "./exercise-rows.js";
+import { memberView } from "./member.js";
 import { sharedOffer, sharing } from "./share.js";
 import { toast } from "./toast.js";
 import { iconButton, withIcon } from "../../core/icons.js";
@@ -13,6 +14,8 @@ export const workouts = {
   title: "Workouts",
   mount(container, context) {
     const saved = context.list("presets");
+    const member = memberView(saved);
+    context.viewMember?.(member.show);
     let logged = [];
     let kept = [];
     // The id of the workout being edited, or undefined for a new one
@@ -155,6 +158,7 @@ export const workouts = {
       kept = presets;
       suggest();
       pasted.update(kept, logged);
+      member.update(kept, logged);
       share.hidden = Boolean(picked) || !form.hidden || !presets.length;
       drawList();
     });
@@ -162,6 +166,7 @@ export const workouts = {
       logged = all;
       suggest();
       pasted.update(kept, logged);
+      member.update(kept, logged);
     });
   }
 };
