@@ -102,6 +102,38 @@ export function sharing(context) {
   return { create, clear, ready, made };
 }
 
+// Someone else's workouts, ticked unless already had, and the button that adds the ticked ones. "left"
+// remembers which were unticked.
+export function workoutChoices({ workouts, mine, logged, left, savedPresets, added }) {
+  const choices = workouts.map((workout, index) => {
+    const have = alreadyHave(mine, workout);
+    const tick = element("input", { type: "checkbox", checked: !have && !left.has(index), disabled: have });
+    tick.addEventListener("change", () => left[tick.checked ? "delete" : "add"](index));
+    return { workout, tick, have };
+  });
+  return [
+    ...choices.map(({ workout, tick, have }) => element("label", { className: "pick" }, tick,
+      element("span", {},
+        element("strong", {}, workout.name), have ? " (you already have this)" : "",
+        element("span", { className: "hint" }, workout.exercises.map((one) => `${one.exercise} ${describePlan(one)}`).join(", "))))),
+    iconButton("plus", "Add to my workouts", () => {
+      const chosen = choices.filter(({ tick }) => tick.checked);
+      if (!chosen.length) return toast("Tick a workout to add");
+      const taken = mine.map((one) => one.name);
+      const spelled = knownNames(logged, mine);
+      for (const { workout } of chosen) {
+        const name = freeName(taken, workout.name);
+        taken.push(name);
+        // Not awaited: offline, it finishes only once the server has it, but the list updates at once
+        savedPresets.save({ name, exercises: workout.exercises.map((one) => ({ ...one, exercise: knownName(spelled, one.exercise) })) })
+          .catch(() => toast("Could not save. Check your connection."));
+      }
+      added();
+      toast(`${chosen.length} ${chosen.length === 1 ? "workout" : "workouts"} added`);
+    }, { kind: "primary big" })
+  ];
+}
+
 // Receiving: the offer to add shared workouts, for the link put aside by keepShared or one given to
 // "open". Call "update" when saved workouts or sets change.
 export function sharedOffer(savedPresets, context, { from = localStorage.getItem(KEY), name = "shared-offer" } = {}) {
@@ -130,33 +162,9 @@ export function sharedOffer(savedPresets, context, { from = localStorage.getItem
         : problem || "That shared link has been turned off or is not complete."),
       iconButton("close", "Dismiss", done));
     }
-    const choices = shared.map((workout, index) => {
-      const have = alreadyHave(mine, workout);
-      const tick = element("input", { type: "checkbox", checked: !have && !left.has(index), disabled: have });
-      tick.addEventListener("change", () => left[tick.checked ? "delete" : "add"](index));
-      return { workout, tick, have };
-    });
     node.replaceChildren(
       element("h3", {}, "Shared with you"),
-      ...choices.map(({ workout, tick, have }) => element("label", { className: "pick" }, tick,
-        element("span", {},
-          element("strong", {}, workout.name), have ? " (you already have this)" : "",
-          element("span", { className: "hint" }, workout.exercises.map((one) => `${one.exercise} ${describePlan(one)}`).join(", "))))),
-      iconButton("plus", "Add to my workouts", () => {
-        const chosen = choices.filter(({ tick }) => tick.checked);
-        if (!chosen.length) return toast("Tick a workout to add");
-        const taken = mine.map((one) => one.name);
-        const spelled = knownNames(logged, mine);
-        for (const { workout } of chosen) {
-          const name = freeName(taken, workout.name);
-          taken.push(name);
-          // Not awaited: offline, it finishes only once the server has it, but the list updates at once
-          savedPresets.save({ name, exercises: workout.exercises.map((one) => ({ ...one, exercise: knownName(spelled, one.exercise) })) })
-            .catch(() => toast("Could not save. Check your connection."));
-        }
-        done();
-        toast(`${chosen.length} ${chosen.length === 1 ? "workout" : "workouts"} added`);
-      }, { kind: "primary big" }),
+      ...workoutChoices({ workouts: shared, mine, logged, left, savedPresets, added: done }),
       iconButton("close", "Not now", done));
   }
 

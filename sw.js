@@ -14,6 +14,7 @@ const FILES = [
   "src/app/features/history.js",
   "src/app/features/import-history.js",
   "src/app/features/index.js",
+  "src/app/features/member.js",
   "src/app/features/share.js",
   "src/app/features/toast.js",
   "src/app/features/train.js",

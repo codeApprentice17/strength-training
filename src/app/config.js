@@ -4,7 +4,7 @@ export const APP = {
   id: "strength-training",
   name: "Strength Training",
   // "local": no sign-in, data stays in this browser.
-  // "open": anyone can create an account, data is private and can be shared with a household.
+  // "open": anyone can create an account, data is private, and a household can look at each other's.
   // "invite": one team shares the data, and only people the owner invites get in.
   access: "open",
   // Keep a copy on the device so the app works offline. Leave off for shared computers.
