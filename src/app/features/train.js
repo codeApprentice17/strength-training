@@ -1,10 +1,12 @@
 // Doing a workout: choose it, adjust today's plan, then one exercise at a time, then a summary.
 // Where you are is kept on this device, so that closing the app loses nothing.
 import { element, button } from "../../core/dom.js";
+import { elapsed } from "../rules/time.js";
 import { dayOf, describeDay, describeSet, knownName, knownNames, setProblem } from "../rules/training.js";
 import { describePlan, exercisesProblem, lastWeight, sameExercises, sessionSets, summarize, targetReps } from "../rules/workouts.js";
 import { exerciseRows } from "./exercise-rows.js";
 import { freeform } from "./freeform.js";
+import { setTimer } from "./set-timer.js";
 import { sharedOffer } from "./share.js";
 import { toast } from "./toast.js";
 import { iconButton, withIcon } from "../../core/icons.js";
@@ -67,6 +69,7 @@ export const train = {
 
     const current = element("div", { id: "train-current", className: "stack" });
     const summary = element("div", { id: "train-summary", className: "stack" });
+    const timer = setTimer();
 
     const free = freeform(savedSets);
     const freeView = element("div", { id: "train-free" }, iconButton("back", "Back", () => go(null)), ...free.nodes);
@@ -77,6 +80,8 @@ export const train = {
       state = phase ? { ...state, ...more, phase } : null;
       keep();
       problem.textContent = "";
+      if (phase !== "doing") timer.stop();
+      if (phase !== "freeform") free.stop();
       show();
     }
 
@@ -140,17 +145,20 @@ export const train = {
         toast(`${state.name} updated`);
       }
       const now = new Date();
-      go("doing", { index: 0, date: dayOf(now), started: now.toISOString(), draft: null, editing: false });
+      go("doing", { index: 0, date: dayOf(now), started: now.toISOString(), draft: null, editing: false, timer: null });
     }
 
     // Moves to another exercise, or to the summary after the last
     function moveTo(index) {
-      if (index >= state.exercises.length) go("summary", { draft: null });
-      else go("doing", { index, draft: null, editing: false });
+      if (index >= state.exercises.length) go("summary", { draft: null, timer: null });
+      else go("doing", { index, draft: null, editing: false, timer: null });
       container.scrollIntoView?.();
     }
 
-    const typed = () => ({ weight: current.querySelector("#set-weight").value, reps: current.querySelector("#set-reps").value });
+    // What has been typed: weight with reps, or with seconds for a timed exercise
+    const typed = () => Object.fromEntries(["weight", "reps", "seconds"]
+      .map((kind) => [kind, current.querySelector(`#set-${kind}`)?.value])
+      .filter(([, value]) => value !== undefined));
 
     function stepper(label, kind, value, step, least) {
       const input = element("input", { id: `set-${kind}`, type: "number", inputMode: kind === "weight" ? "decimal" : "numeric", min: String(least), step: "any", value: String(value) });
@@ -158,6 +166,7 @@ export const train = {
         state.editing = true;
         state.draft = typed();
         keep();
+        timer.refresh();
       };
       const nudge = (by, text, name) => button(text, () => {
         input.value = String(Math.max(least, (Number(input.value) || 0) + by));
@@ -177,33 +186,55 @@ export const train = {
       // Once the planned sets are done, finishing is the main choice and another set the other
       const finish = iconButton("check", "Finish exercise", () => moveTo(state.index + 1), { kind: "success big" });
       finish.id = "exercise-finish";
+      timer.stop();
       let entry = [
         element("p", {}, `All ${done.length} sets done.`),
         finish,
         iconButton("plus", "Add a set", () => {
           state.exercises[state.index] = { ...planned, sets: done.length + 1 };
-          go("doing", { draft: null, editing: false });
+          go("doing", { draft: null, editing: false, timer: null });
         }, { kind: "big" })
       ];
       if (left) {
-        const usual = { weight: lastWeight(sets, planned.exercise) ?? "", reps: targetReps(planned) };
+        const timed = Boolean(planned.seconds);
+        const counted = Boolean(planned.reps);
+        const usual = {
+          weight: lastWeight(sets, planned.exercise) ?? "",
+          ...(counted && { reps: targetReps(planned) }),
+          ...(timed && { seconds: planned.seconds })
+        };
         const values = { ...usual, ...state.draft };
-        // An exercise never logged has no weight to show, so it starts open for one to be entered
-        const editing = state.editing || !sets.some((set) => set.exercise.toLowerCase() === planned.exercise.toLowerCase());
+        // An exercise never logged has no weight to show, so it starts open for one to be entered. One that is
+        // only held for a time usually has none.
+        const editing = state.editing || (counted && !sets.some((set) => set.exercise.toLowerCase() === planned.exercise.toLowerCase()));
         const log = iconButton("check", `Log set ${done.length + 1}`, () => logSet(planned, editing ? typed() : values), { kind: "primary big" });
         log.id = "set-log";
         log.dataset.once = "";
-        const change = iconButton("edit", "Change weight or reps", () => go("doing", { editing: true }));
+        const change = iconButton("edit", `Change ${["weight", counted && "reps", timed && "time"].filter(Boolean).join(", ").replace(/, (?=[^,]*$)/, " or ")}`, () => go("doing", { editing: true }));
         change.id = "set-change";
         entry = editing ? [
           stepper("Weight (lb)", "weight", values.weight, WEIGHT_STEP, 0),
-          stepper("Reps", "reps", values.reps, 1, 1),
+          ...(counted ? [stepper("Reps", "reps", values.reps, 1, 1)] : []),
+          ...(timed ? [stepper("Time (seconds)", "seconds", values.seconds, 5, 1)] : []),
           log
         ] : [
-          element("p", { id: "set-target" }, values.weight === "" ? `${values.reps} reps` : describeSet(values)),
+          // The countdown already shows the time
+          ...(counted
+            ? [element("p", { id: "set-target" }, values.weight === "" ? `${values.reps} reps` : describeSet({ weight: values.weight, reps: values.reps }))]
+            : values.weight === "" ? [] : [element("p", { id: "set-target" }, `${values.weight} lb`)]),
           log,
           change
         ];
+        if (timed) {
+          entry.unshift(timer.show({
+            clock: state.timer,
+            seconds: () => targetSeconds(planned),
+            save: (clock) => {
+              state.timer = clock;
+              keep();
+            }
+          }));
+        }
       }
 
       // Only what is needed between sets: the exercise, the set, and what to lift
@@ -223,7 +254,7 @@ export const train = {
           }),
           tile("skip", "Skip", left > 0, () => moveTo(state.index + 1))),
         // Apart from the rest and in red, as it ends the whole workout. Only while sets are still to do.
-        ...(left ? [iconButton("stop", "Finish workout early", () => go("summary", { draft: null }), { kind: "danger apart" })] : []));
+        ...(left ? [iconButton("stop", "Finish workout early", () => go("summary", { draft: null, timer: null }), { kind: "danger apart" })] : []));
     }
 
     function tile(name, text, usable, onClick) {
@@ -232,20 +263,27 @@ export const train = {
       return node;
     }
 
-    function logSet(planned, { weight, reps }) {
+    // How long this set is for: the plan, unless changed
+    const targetSeconds = (planned) => Number(current.querySelector("#set-seconds")?.value || state.draft?.seconds) || planned.seconds;
+
+    function logSet(planned, { weight, reps, seconds }) {
+      // If the countdown was used, what was held; otherwise the time shown
+      const held = planned.seconds ? Math.floor(elapsed(state.timer, Date.now()) / 1000) : 0;
       const set = {
         date: state.date,
         session: state.id,
         workout: state.name,
         exercise: planned.exercise,
         ...(weight !== "" && { weight: Number(weight) }),
-        reps: Number(reps),
+        ...(planned.reps && { reps: Number(reps) }),
+        ...(planned.seconds && { seconds: held ? Math.min(held, Number(seconds)) : Number(seconds) }),
         at: new Date().toISOString()
       };
       say(setProblem(set));
       if (problem.textContent) return;
       state.draft = null;
       state.editing = false;
+      state.timer = null;
       keep();
       toast(`Logged ${describeSet(set)}`);
       // Not awaited: offline, it finishes only once the server has it, but the list updates at once

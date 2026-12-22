@@ -1,14 +1,17 @@
-// Training rules. A saved set is { id, date, exercise, weight?, reps, at }, with weight in pounds.
+// Training rules. A saved set is { id, date, exercise, weight?, reps, at }, with weight in pounds. A timed
+// set has "seconds" too, or, as for a plank, instead of reps.
 // Business rules take what they need as arguments and touch no page or database, so they test easily.
+import { formatTime, validTime } from "./time.js";
 
 // The calendar day where the person is, not in UTC, so an evening workout stays on its own day
 export const dayOf = (moment) =>
   [moment.getFullYear(), moment.getMonth() + 1, moment.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
 
-export function setProblem({ exercise, weight, reps }) {
+export function setProblem({ exercise, weight, reps, seconds }) {
   if (!exercise) return "Enter the exercise.";
   if (weight !== undefined && !(Number.isFinite(weight) && weight >= 0)) return "Enter the weight as a number, or leave it blank.";
-  if (!(Number.isInteger(reps) && reps > 0)) return "Enter the reps as a whole number.";
+  if ((seconds === undefined || reps !== undefined) && !(Number.isInteger(reps) && reps > 0)) return "Enter the reps as a whole number.";
+  if (seconds !== undefined && !validTime(seconds)) return "Enter a time of up to an hour.";
   return "";
 }
 
@@ -57,10 +60,16 @@ export const lastTime = (sets, exercise, today) =>
 
 // The most weight, then the most reps at it
 export const heaviest = (sets) =>
-  [...sets].sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0) || b.reps - a.reps)[0] ?? null;
+  [...sets].sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0) || (b.reps ?? 0) - (a.reps ?? 0) ||
+    (b.seconds ?? 0) - (a.seconds ?? 0))[0] ?? null;
 
-export const describeSet = ({ weight, reps }) =>
-  weight === undefined ? `${reps} ${reps === 1 ? "rep" : "reps"}` : `${weight} lb × ${reps}`;
+export function describeSet({ weight, reps, seconds }) {
+  const time = seconds ? formatTime(seconds) : "";
+  const done = reps && time ? `${reps} in ${time}` : reps || time;
+  if (weight !== undefined) return `${weight} lb × ${done}`;
+  if (!reps) return time;
+  return `${reps} ${reps === 1 ? "rep" : "reps"}${time ? ` in ${time}` : ""}`;
+}
 
 // Each workout done, newest first. A set belongs to the workout it was logged in; sets logged
 // outside one are "Freeform". Imported history names its workout on each set.

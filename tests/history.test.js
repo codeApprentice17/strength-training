@@ -31,9 +31,10 @@ test("quoted cells and both date styles are read, and impossible dates are not",
 test("the template imports cleanly, with the sets column counted out", () => {
   const { sets, errors } = readHistory(TEMPLATE, { today, names: ["bench Press"] });
   assert.deepEqual(errors, []);
-  assert.equal(sets.length, 6);
+  assert.equal(sets.length, 9);
   assert.equal(sets[0].exercise, "bench Press");
-  assert.equal(new Set(sets.map((set) => set.id)).size, 6);
+  assert.equal(new Set(sets.map((set) => set.id)).size, 9);
+  assert.deepEqual([sets.at(-1).seconds, sets.at(-1).reps], [60, undefined]);
   assert.ok(sets.every((set) => !set.id.includes("/")));
 });
 
@@ -57,7 +58,7 @@ test("a file is previewed, imported once confirmed, and not imported twice", asy
   };
   const button = () => [...app.window.document.querySelectorAll("#import-result button")].find((node) => node.textContent.startsWith("Import"));
   await choose(TEMPLATE);
-  assert.match(app.$("#import-result").textContent, /Ready to import 6 sets over 2 days/);
+  assert.match(app.$("#import-result").textContent, /Ready to import 9 sets over 2 days/);
   assert.doesNotMatch(app.$("#history-days").textContent, /Squat/);
   button().click();
   await tick();
