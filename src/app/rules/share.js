@@ -11,7 +11,8 @@ const unpack = (code) => new TextDecoder("utf-8", { fatal: true })
   .decode(Uint8Array.from(atob(code.replace(/-/g, "+").replace(/_/g, "/")), (char) => char.charCodeAt(0)));
 
 export const encodeWorkouts = (workouts) => pack(JSON.stringify(workouts.map(({ name, exercises }) =>
-  [name, exercises.map(({ exercise, sets, reps, repsTo }) => [exercise, sets, reps, ...(repsTo ? [repsTo] : [])])])));
+  [name, exercises.map(({ exercise, sets, reps, repsTo, seconds }) =>
+    seconds ? [exercise, sets, reps ?? null, repsTo ?? null, seconds] : [exercise, sets, reps, ...(repsTo ? [repsTo] : [])])])));
 
 const text = (value, most) => typeof value === "string" && value.trim() && value.length <= most;
 
@@ -22,10 +23,13 @@ export function decodeWorkouts(code) {
     if (!list.length || list.length > MOST_WORKOUTS) return null;
     const workouts = list.map(([name, exercises]) => ({
       name,
-      exercises: exercises.map(([exercise, sets, reps, repsTo]) => ({ exercise, sets, reps, ...(repsTo !== undefined && { repsTo }) }))
+      exercises: exercises.map(([exercise, sets, reps, repsTo, seconds]) => ({
+        exercise, sets, ...(reps !== null && { reps }), ...(repsTo !== undefined && repsTo !== null && { repsTo }),
+        ...(seconds !== undefined && { seconds })
+      }))
     }));
     const sound = workouts.every((workout) => text(workout.name, 60) && workout.exercises.length <= MOST_EXERCISES &&
-      workout.exercises.every((one) => text(one.exercise, 100) && one.sets <= 50 && one.reps <= 1000 && !(one.repsTo > 1000)) &&
+      workout.exercises.every((one) => text(one.exercise, 100) && one.sets <= 50 && !(one.reps > 1000) && !(one.repsTo > 1000)) &&
       !presetProblem(workout));
     return sound ? workouts : null;
   } catch {

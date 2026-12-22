@@ -1,16 +1,18 @@
 // Reading past training from a CSV file, one row for each exercise, weight and reps.
+import { parseTime, validTime } from "./time.js";
 import { describeDay, knownName } from "./training.js";
 
-const COLUMNS = ["date", "workout", "exercise", "weight", "reps", "sets"];
-const REQUIRED = ["date", "exercise", "reps"];
+const COLUMNS = ["date", "workout", "exercise", "weight", "reps", "sets", "time"];
+const REQUIRED = ["date", "exercise"];
 // Saving far more than this at once would stall a phone
 export const MOST_SETS = 2000;
 
 export const TEMPLATE = [
   COLUMNS.join(","),
-  "2026-01-05,Upper Body,Bench press,135,8,3",
-  "2026-01-05,Upper Body,Pull-up,,10,2",
-  "2026-01-07,,Squat,185,5,1"
+  "2026-01-05,Upper Body,Bench press,135,8,3,",
+  "2026-01-05,Upper Body,Pull-up,,10,2,",
+  "2026-01-07,,Squat,185,5,1,",
+  "2026-01-07,,Plank,,,3,1:00"
 ].join("\r\n") + "\r\n";
 
 // Rows of cells. Quoted cells may hold commas, line breaks and doubled quotes.
@@ -53,6 +55,7 @@ export function readHistory(text, { today, names = [] }) {
   const [header, ...rows] = parseCsv(text);
   const columns = header.map((cell) => cell.trim().toLowerCase());
   const missing = REQUIRED.filter((column) => !columns.includes(column));
+  if (!columns.includes("reps") && !columns.includes("time")) missing.push("reps");
   if (missing.length) return { sets: [], errors: [`The first line must name the columns. Missing: ${missing.join(", ")}.`] };
   // An unexpected column, such as "weight (kg)", would otherwise be left out without a word
   const unknown = columns.filter((column, index) => column && (!COLUMNS.includes(column) || columns.indexOf(column) !== index));
@@ -76,8 +79,12 @@ export function readHistory(text, { today, names = [] }) {
     if (workout.length > 60) wrong.push("workout name is over 60 characters");
     const weight = cell("weight") === "" ? undefined : Number(cell("weight"));
     if (weight !== undefined && !(/^\d+(\.\d+)?$/.test(cell("weight")) && weight <= 2000)) wrong.push("weight must be a number of pounds up to 2000, or empty");
-    const reps = whole(cell("reps"), 1000);
-    if (!reps) wrong.push("reps must be a whole number from 1 to 1000");
+    const seconds = cell("time") === "" ? undefined : parseTime(cell("time"));
+    // Reps may be left empty only where there is a time
+    const counted = seconds === undefined || cell("reps") !== "";
+    const reps = counted ? whole(cell("reps"), 1000) : undefined;
+    if (counted && !reps) wrong.push("reps must be a whole number from 1 to 1000");
+    if (seconds !== undefined && !validTime(seconds)) wrong.push("time must look like 1:30 or 90, up to an hour");
     const count = cell("sets") === "" ? 1 : whole(cell("sets"), 50);
     if (!count) wrong.push("sets must be a whole number from 1 to 50, or empty");
     if (row.slice(columns.length).some((extra) => extra.trim())) wrong.push("has more values than there are columns");
@@ -87,14 +94,15 @@ export function readHistory(text, { today, names = [] }) {
     if (!spelled.includes(exercise)) spelled.push(exercise);
     for (let n = 0; n < count && sets.length <= MOST_SETS; n++) {
       // The id comes from what the set is, so that importing the same file again adds nothing
-      const what = [date, workout.toLowerCase(), exercise.toLowerCase(), weight ?? "", reps].join("|");
+      const what = [date, workout.toLowerCase(), exercise.toLowerCase(), weight ?? "", [reps, seconds && `${seconds}s`].filter(Boolean).join("/")].join("|");
       seen.set(what, (seen.get(what) ?? 0) + 1);
       sets.push({
         id: `csv-${encodeURIComponent(`${what}|${seen.get(what)}`)}`,
         date,
         exercise,
         ...(weight !== undefined && { weight }),
-        reps,
+        ...(reps && { reps }),
+        ...(seconds && { seconds }),
         ...(workout && { workout }),
         // The time of day is not known; this only keeps the file's order
         at: new Date(Date.parse(`${date}T12:00:00Z`) + sets.length).toISOString()
