@@ -40,6 +40,7 @@ const FILES = [
   "src/core/dom.js",
   "src/core/frame.js",
   "src/core/icons.js",
+  "src/core/install.js",
   "src/core/taps.js",
   "src/main.js",
   "icons/apple-touch-icon.png",
