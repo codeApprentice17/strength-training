@@ -13,6 +13,16 @@ service cloud.firestore {
         || request.auth.token.email in get(/databases/$(database)/documents/households/$(space)).data.members);
     }
 
+    // Workouts put out as a link. Anyone verified who has the link's id can fetch that one, but nobody
+    // can list them. Only the sender can turn it off, and it is never changed once made.
+    match /shared/{id} {
+      allow get: if verified();
+      allow create: if verified() && request.resource.data.keys().hasOnly(['owner', 'code'])
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.code is string && request.resource.data.code.size() <= 200000;
+      allow delete: if verified() && resource.data.owner == request.auth.uid;
+    }
+
     // Which household an account has chosen to join
     match /profiles/{uid} {
       allow read, write: if verified() && request.auth.uid == uid;

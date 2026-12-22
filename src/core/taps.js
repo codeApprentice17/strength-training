@@ -1,26 +1,26 @@
-// Ignores a second tap that follows too closely, and shows that the first was taken. The pause covers
-// every button, not only the one tapped, since a redraw can put a different one under the same finger.
+// A button marked "data-once" ignores a second tap that follows too closely, and dims to show that the
+// first was taken. It is for buttons such as "Log set", where the screen barely changes, so that an extra
+// tap is easy to make. Every other button is ready as soon as it appears.
 export const PAUSE = 500;
 
-// Tapped several times on purpose, or harmless to
-const REPEATABLE = ".stepper button, .tab-bar button, [data-repeat]";
-
 export function guardTaps(page, pause = PAUSE) {
-  let waiting = false;
+  // By id, since a redraw can replace the button that was tapped
+  const waiting = new Set();
   // Capturing, so that an ignored tap reaches neither the button nor its form
   page.addEventListener("click", (event) => {
-    const tapped = event.target.closest?.("button");
-    if (!tapped || tapped.matches(REPEATABLE)) return;
-    if (waiting) {
+    const tapped = event.target.closest?.("button[data-once]");
+    if (!tapped) return;
+    const id = tapped.id;
+    if (waiting.has(id)) {
       event.preventDefault();
       event.stopImmediatePropagation();
       return;
     }
-    waiting = true;
-    page.body.classList.add("paused");
+    waiting.add(id);
+    page.body.classList.add(`paused-${id}`);
     setTimeout(() => {
-      waiting = false;
-      page.body.classList.remove("paused");
+      waiting.delete(id);
+      page.body.classList.remove(`paused-${id}`);
     }, pause);
   }, true);
   // iPhones show the pressed style only where something listens for touches

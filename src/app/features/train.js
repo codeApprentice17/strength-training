@@ -5,6 +5,7 @@ import { dayOf, describeDay, describeSet, knownName, knownNames, setProblem } fr
 import { describePlan, exercisesProblem, lastWeight, sameExercises, sessionSets, summarize, targetReps } from "../rules/workouts.js";
 import { exerciseRows } from "./exercise-rows.js";
 import { freeform } from "./freeform.js";
+import { sharedOffer } from "./share.js";
 import { toast } from "./toast.js";
 import { iconButton, withIcon } from "../../core/icons.js";
 
@@ -34,6 +35,7 @@ export const train = {
     const failed = () => say("Could not save. Check your connection.");
 
     const choose = element("div", { id: "train-choose" });
+    const offer = sharedOffer(savedPresets, context);
 
     const heading = element("h2", {}, "Train");
     const names = element("datalist", { id: "plan-names" });
@@ -81,6 +83,8 @@ export const train = {
     function show() {
       const phase = state?.phase ?? "choose";
       heading.hidden = phase === "doing";
+      // Only between workouts, so that it never interrupts one
+      offerPlace.hidden = phase !== "choose";
       for (const [name, view] of Object.entries(views)) view.hidden = name !== phase;
       if (phase === "plan") {
         planTitle.textContent = `Today: ${state.name}`;
@@ -188,6 +192,7 @@ export const train = {
         const editing = state.editing || !sets.some((set) => set.exercise.toLowerCase() === planned.exercise.toLowerCase());
         const log = iconButton("check", `Log set ${done.length + 1}`, () => logSet(planned, editing ? typed() : values), { kind: "primary big" });
         log.id = "set-log";
+        log.dataset.once = "";
         const change = iconButton("edit", "Change weight or reps", () => go("doing", { editing: true }));
         change.id = "set-change";
         entry = editing ? [
@@ -284,9 +289,11 @@ export const train = {
     }
     document.addEventListener("visibilitychange", stayAwake);
 
-    container.append(heading, problem, ...Object.values(views));
+    const offerPlace = element("div", {}, offer.node);
+    container.append(heading, offerPlace, problem, ...Object.values(views));
     const changed = () => {
       free.update(sets, presets);
+      offer.update(presets, sets);
       names.replaceChildren(...knownNames(sets, presets).map((exercise) => element("option", { value: exercise })));
       draw();
     };

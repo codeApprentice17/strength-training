@@ -40,6 +40,9 @@ export function demoBackend(storage = localStorage) {
     createStaff: unavailable,
     setRole: unavailable,
     transferOwner: unavailable,
+    createShare: async (id, data) => storage.setItem(`demo-shared/${id}`, JSON.stringify(data)),
+    getShare: async (id) => JSON.parse(storage.getItem(`demo-shared/${id}`) ?? "null"),
+    removeShare: async (id) => storage.setItem(`demo-shared/${id}`, "null"),
     watch(space, list, callback) {
       const at = key(space, list);
       if (!watchers.has(at)) watchers.set(at, new Set());

@@ -15,6 +15,8 @@ export function freeform(saved) {
   const previous = element("p", { id: "log-previous", className: "hint" });
   const message = element("p", { id: "log-message", role: "status" });
   const today = element("div", { id: "log-today" });
+  const submit = element("button", { type: "submit", id: "log-add", className: "primary" }, "Add set");
+  submit.dataset.once = "";
   const form = element("form", { id: "log-form", className: "stack", noValidate: true },
     element("label", {}, "Exercise", exercise),
     names,
@@ -22,7 +24,7 @@ export function freeform(saved) {
     element("div", { className: "pair" },
       element("label", {}, "Weight (lb)", weight),
       element("label", {}, "Reps", reps)),
-    element("button", { type: "submit", className: "primary" }, "Add set"),
+    submit,
     message);
 
   function showPrevious() {
