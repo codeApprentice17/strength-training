@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FEATURES } from "../src/app/features/index.js";
-import { decodeWorkouts, encodeWorkouts, freeName, isShareId } from "../src/app/rules/share.js";
+import { decodeWorkouts, encodeWorkouts, freeName, isShareId, linkedId } from "../src/app/rules/share.js";
 import { access } from "../src/core/cloud/open.js";
 import { demoBackend } from "../src/core/cloud/demo.js";
 import { startShell } from "../src/core/cloud/start.js";
@@ -106,4 +106,24 @@ test("sharing opens the phone's share menu with the link", async () => {
   } finally {
     Object.defineProperty(globalThis, "navigator", { value: before, configurable: true });
   }
+});
+
+test("a link pasted into the installed app offers the same workouts", async () => {
+  assert.equal(linkedId(` Workouts https://example.test/#share=${ID} `), ID);
+  assert.equal(linkedId(ID), ID);
+  assert.equal(linkedId(`https://example.test/#share=${ID}0`), null);
+  const app = await open({ shared: [arms] });
+  const paste = async (value) => {
+    await app.press("#screen-workouts", "Add from a link");
+    app.$("#link-address").value = value;
+    await app.press("#link-form", "Open link");
+    await tick();
+  };
+  await paste("https://example.test/");
+  assert.match(app.$("#link-message").textContent, /not a shared workout link/);
+  await paste(`https://example.test/#share=${ID}`);
+  assert.match(app.$("#pasted-offer").textContent, /Arms.*Curl 2 × 10/);
+  await app.press("#pasted-offer", "Add to my workouts");
+  assert.deepEqual(app.all("#preset-list strong").map((node) => node.textContent), ["Arms"]);
+  assert.equal(app.$("#pasted-offer").hidden, true);
 });

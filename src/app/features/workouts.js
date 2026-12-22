@@ -1,9 +1,10 @@
 // Define workouts ahead of time: their exercises, with sets and reps.
 import { element } from "../../core/dom.js";
+import { linkedId } from "../rules/share.js";
 import { describePlan, presetProblem } from "../rules/workouts.js";
 import { knownName, knownNames } from "../rules/training.js";
 import { exerciseRows } from "./exercise-rows.js";
-import { sharing } from "./share.js";
+import { sharedOffer, sharing } from "./share.js";
 import { toast } from "./toast.js";
 import { iconButton, withIcon } from "../../core/icons.js";
 
@@ -51,6 +52,30 @@ export const workouts = {
     const create = iconButton("plus", "New workout", () => open(), { kind: "primary" });
     create.id = "preset-new";
 
+    // A link opened from a message goes to the browser, not to the installed app, so it can be pasted here
+    const pasted = sharedOffer(saved, context, { from: null, name: "pasted-offer" });
+    const address = element("input", { id: "link-address", autocomplete: "off", autocapitalize: "none", spellcheck: false });
+    const wrong = element("p", { id: "link-message", role: "status" });
+    const paste = element("form", { id: "link-form", className: "stack", noValidate: true, hidden: true },
+      element("label", {}, "Shared link", address),
+      withIcon(element("button", { type: "submit" }, "Open link"), "check", "primary big"),
+      iconButton("close", "Cancel", () => (paste.hidden = true)),
+      wrong);
+    const fromLink = iconButton("plus", "Add from a link", () => {
+      paste.hidden = false;
+      address.value = wrong.textContent = "";
+      address.focus();
+    });
+    fromLink.id = "link-start";
+    paste.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const id = linkedId(address.value);
+      wrong.textContent = id ? "" : "That is not a shared workout link. Copy the whole link and paste it here.";
+      if (!id) return;
+      paste.hidden = true;
+      pasted.open(id);
+    });
+
     function open(preset) {
       editing = preset?.id;
       heading.textContent = preset ? `Edit ${preset.name}` : "New workout";
@@ -59,20 +84,21 @@ export const workouts = {
       rows.show(preset?.exercises ?? [{}]);
       form.hidden = false;
       choosing(null);
-      list.hidden = create.hidden = share.hidden = true;
+      list.hidden = create.hidden = share.hidden = fromLink.hidden = paste.hidden = true;
       name.focus();
     }
 
     function close() {
       form.hidden = true;
-      list.hidden = create.hidden = false;
+      list.hidden = create.hidden = fromLink.hidden = false;
       share.hidden = !kept.length;
     }
 
     function choosing(next) {
       picked = next;
       picking.hidden = !picked;
-      create.hidden = Boolean(picked);
+      create.hidden = fromLink.hidden = Boolean(picked);
+      if (picked) paste.hidden = true;
       share.hidden = Boolean(picked) || !kept.length;
       everything.checked = false;
       shares.clear();
@@ -123,17 +149,19 @@ export const workouts = {
       });
     });
 
-    container.append(element("h2", {}, "Workouts"), element("div", { className: "actions" }, create, share), picking, shares.ready, form, list, shares.made);
+    container.append(element("h2", {}, "Workouts"), element("div", { className: "actions" }, create, share, fromLink), paste, pasted.node, picking, shares.ready, form, list, shares.made);
     const suggest = () => names.replaceChildren(...knownNames(logged, kept).map((exercise) => element("option", { value: exercise })));
     saved.watch((presets) => {
       kept = presets;
       suggest();
+      pasted.update(kept, logged);
       share.hidden = Boolean(picked) || !form.hidden || !presets.length;
       drawList();
     });
     context.list("sets").watch((all) => {
       logged = all;
       suggest();
+      pasted.update(kept, logged);
     });
   }
 };
