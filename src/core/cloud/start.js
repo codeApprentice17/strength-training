@@ -1,5 +1,4 @@
 // An app with accounts: the sign-in gate, and whose data is shown. "access" is open.js or invite.js.
-import { backupPanel } from "../backup.js";
 import { element } from "../dom.js";
 import { createFrame } from "../frame.js";
 import { accountPanel } from "./account.js";
@@ -61,7 +60,7 @@ export function startShell({ app, features, access, backend, root }) {
     };
     const first = frame.mount(features, { user: person, isAdmin: entry.admin, store, failed });
     const account = frame.pane("account", "Account");
-    account.append(accountPanel(backend, person, signOut, backupPanel({ save: store.save })));
+    account.append(accountPanel(backend, person, signOut));
     entry.extend?.({ account, frame, person, reload: () => enter(user, "account") });
     frame.show(startAt ?? first ?? "account");
   }

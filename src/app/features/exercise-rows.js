@@ -1,6 +1,6 @@
 // The editable list of a workout's exercises, used to define a workout and to adjust today's.
 import { element } from "../../core/dom.js";
-import { iconButton } from "./icons.js";
+import { iconButton } from "../../core/icons.js";
 
 export function exerciseRows({ suggestions, changed = () => {} }) {
   const rows = element("div", { className: "exercise-rows" });
@@ -19,10 +19,15 @@ export function exerciseRows({ suggestions, changed = () => {} }) {
     const input = element("input", { className: "row-exercise", value: exercise, autocomplete: "off", autocapitalize: "sentences" });
     input.setAttribute("list", suggestions);
     const number = (kind, value) => element("input", { className: `row-${kind}`, type: "number", inputMode: "numeric", min: "1", step: "1", value: String(value) });
-    const move = (icon, text, place, kind = "tile") => iconButton(icon, text, () => {
-      place();
-      changed();
-    }, { kind });
+    const move = (icon, text, place, kind = "tile") => {
+      const control = iconButton(icon, text, () => {
+        place();
+        changed();
+      }, { kind });
+      // Moving several places takes several quick taps. Removing does not, and is guarded.
+      if (icon !== "trash") control.dataset.repeat = "";
+      return control;
+    };
     const row = element("div", { className: "exercise-row" },
       element("label", {}, "Exercise", input),
       element("div", { className: "three" },

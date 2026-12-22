@@ -5,7 +5,8 @@ import { dayOf, describeDay, describeSet, knownName, knownNames, setProblem } fr
 import { describePlan, exercisesProblem, lastWeight, sameExercises, sessionSets, summarize, targetReps } from "../rules/workouts.js";
 import { exerciseRows } from "./exercise-rows.js";
 import { freeform } from "./freeform.js";
-import { iconButton, withIcon } from "./icons.js";
+import { toast } from "./toast.js";
+import { iconButton, withIcon } from "../../core/icons.js";
 
 const WEIGHT_STEP = 5;
 
@@ -130,7 +131,10 @@ export const train = {
     });
 
     function begin(update) {
-      if (update) savedPresets.save({ id: state.presetId, name: state.name, exercises: state.exercises }).catch(failed);
+      if (update) {
+        savedPresets.save({ id: state.presetId, name: state.name, exercises: state.exercises }).catch(failed);
+        toast(`${state.name} updated`);
+      }
       const now = new Date();
       go("doing", { index: 0, date: dayOf(now), started: now.toISOString(), draft: null, editing: false });
     }
@@ -208,7 +212,10 @@ export const train = {
         element("div", { className: "tiles" },
           tile("back", "Previous", state.index > 0, () => moveTo(state.index - 1)),
           // For a set logged by mistake
-          tile("undo", "Undo set", done.length > 0, () => savedSets.remove(done.at(-1).id)),
+          tile("undo", "Undo set", done.length > 0, () => {
+            savedSets.remove(done.at(-1).id).catch(failed);
+            toast("Set removed");
+          }),
           tile("skip", "Skip", left > 0, () => moveTo(state.index + 1))),
         // Apart from the rest and in red, as it ends the whole workout. Only while sets are still to do.
         ...(left ? [iconButton("stop", "Finish workout early", () => go("summary", { draft: null }), { kind: "danger apart" })] : []));
@@ -224,6 +231,7 @@ export const train = {
       const set = {
         date: state.date,
         session: state.id,
+        workout: state.name,
         exercise: planned.exercise,
         ...(weight !== "" && { weight: Number(weight) }),
         reps: Number(reps),
@@ -234,6 +242,7 @@ export const train = {
       state.draft = null;
       state.editing = false;
       keep();
+      toast(`Logged ${describeSet(set)}`);
       // Not awaited: offline, it finishes only once the server has it, but the list updates at once
       savedSets.save(set).catch(failed);
     }
@@ -243,6 +252,7 @@ export const train = {
       const finish = iconButton("check", result.count ? "Finish and save workout" : "End without saving", () => {
         const { id, date, name, started } = state;
         if (result.count) savedSessions.save({ id, date, name, started, finished: new Date().toISOString() }).catch(failed);
+        toast(result.count ? `${name} saved to History` : "Workout ended, nothing saved");
         go(null);
       }, { kind: "success big" });
       finish.id = "workout-finish";

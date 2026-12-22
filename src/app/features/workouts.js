@@ -3,7 +3,8 @@ import { element } from "../../core/dom.js";
 import { describePlan, presetProblem } from "../rules/workouts.js";
 import { knownName, knownNames } from "../rules/training.js";
 import { exerciseRows } from "./exercise-rows.js";
-import { iconButton, withIcon } from "./icons.js";
+import { toast } from "./toast.js";
+import { iconButton, withIcon } from "../../core/icons.js";
 
 export const workouts = {
   id: "workouts",
@@ -58,6 +59,7 @@ export const workouts = {
       message.textContent = presetProblem(preset);
       if (message.textContent) return;
       close();
+      toast(`${preset.name} saved`);
       // Not awaited: offline, it finishes only once the server has it, but the list updates at once
       saved.save(preset).catch(() => {
         open(preset);
@@ -77,7 +79,9 @@ export const workouts = {
         element("div", { className: "actions" },
           iconButton("edit", "Edit", () => open(preset), { label: `Edit ${preset.name}` }),
           iconButton("trash", "Delete", () => {
-            if (confirm(`Delete the ${preset.name} workout? Your logged sets are kept.`)) saved.remove(preset.id);
+            if (!confirm(`Delete the ${preset.name} workout? Your logged sets are kept.`)) return;
+            saved.remove(preset.id);
+            toast(`${preset.name} deleted`);
           }, { kind: "danger", label: `Delete ${preset.name}` })))));
       if (!all.length) list.replaceChildren(element("li", {}, "No workouts yet."));
     });

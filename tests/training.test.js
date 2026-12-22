@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FEATURES } from "../src/app/features/index.js";
-import { byDay, dayOf, exerciseNames, heaviest, knownName, knownNames, lastTime, setProblem } from "../src/app/rules/training.js";
+import { byDay, countSets, dayOf, exerciseNames, heaviest, knownName, knownNames, lastTime, setProblem } from "../src/app/rules/training.js";
 import { access } from "../src/core/cloud/open.js";
 import { startApp } from "./cloud-helpers.js";
 import { tick } from "./helpers.js";
@@ -13,6 +13,12 @@ const sets = [
   set(3, "2026-12-08", "Squat", 195, 3),
   set(4, "2026-12-08", "Squat", 195, 5)
 ];
+
+test("matching sets are counted together, and different ones listed apart", () => {
+  const lifted = (weight, reps) => ({ weight, reps });
+  assert.deepEqual(countSets([lifted(135, 8), lifted(145, 8), lifted(135, 8), lifted(135, 6)]),
+    ["2 sets · 135 lb × 8", "1 set · 145 lb × 8", "1 set · 135 lb × 6"]);
+});
 
 test("a set needs an exercise, whole reps and a sensible weight, which may be left out", () => {
   assert.match(setProblem({ exercise: "", reps: 5 }), /exercise/);
@@ -61,7 +67,7 @@ test("a set can be added, shows in history, and can be deleted", async () => {
   await add("squat", "", "8");
   await tick();
   assert.match(app.$("#log-today").textContent, /Set 1: 185 lb × 5.*Set 2: 8 reps/);
-  assert.match(app.$("#history-days").textContent, /Squat185 lb × 5, 8 reps/);
+  assert.match(app.$("#history-days").textContent, /Squat1 set · 185 lb × 51 set · 8 reps/);
   await add("Squat", "185", "");
   assert.match(app.$("#log-message").textContent, /reps/);
   app.$("#log-today button").click();
